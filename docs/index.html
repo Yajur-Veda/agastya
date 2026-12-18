@@ -39,8 +39,8 @@
     </div>
 
     <div class="orb-stage">
-      <div class="orb" id="demo-orb" data-state="idle" title="Click to preview orb states">🧘🏽‍♂️</div>
-      <div class="orb-caption" id="orb-caption">Click orb to preview: <b>Idle</b> (saffron aura)</div>
+      <canvas id="demo-orb" width="220" height="220" style="cursor:pointer;" title="Click to preview orb states"></canvas>
+      <div class="orb-caption" id="orb-caption">Click orb to preview: <b>Idle</b> (iridescent plasma core)</div>
     </div>
   </section>
 
@@ -109,19 +109,102 @@ open build/Agastya.app</code></pre>
 </footer>
 
 <script>
-  const orb = document.getElementById('demo-orb');
+  const canvas = document.getElementById('demo-orb');
+  const ctx = canvas.getContext('2d');
   const cap = document.getElementById('orb-caption');
   const states = [
-    { key: 'idle', label: '<b>Idle</b> (calm saffron aura)' },
-    { key: 'listening', label: '<b>Listening</b> (hands-free voice ripple)' },
-    { key: 'driving', label: '<b>Driving</b> (executing desktop actions)' }
+    { key: 'idle', speed: 1.0, core: [115, 214, 255], mid: [140, 158, 250], accent: [209, 179, 250], label: '<b>Idle</b> (iridescent plasma core)' },
+    { key: 'listening', speed: 2.3, core: [255, 90, 115], mid: [242, 64, 166], accent: [255, 166, 77], label: '<b>Listening</b> (hands-free voice ripple)' },
+    { key: 'driving', speed: 3.1, core: [76, 235, 255], mid: [90, 140, 255], accent: [166, 242, 204], label: '<b>Driving</b> (executing desktop actions)' }
   ];
   let idx = 0;
-  orb.addEventListener('click', () => {
+  canvas.addEventListener('click', () => {
     idx = (idx + 1) % states.length;
-    orb.dataset.state = states[idx].key;
     cap.innerHTML = 'Click orb to preview: ' + states[idx].label;
   });
+
+  function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+  function render(now) {
+    const t = now * 0.001;
+    const st = states[idx];
+    const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+    const outerR = 86, innerR = outerR * 0.56;
+    ctx.clearRect(0, 0, w, h);
+
+    // Outer glass bubble
+    const og = ctx.createRadialGradient(cx, cy, innerR * 0.6, cx, cy, outerR);
+    og.addColorStop(0, rgba(st.core, 0.08));
+    og.addColorStop(0.75, rgba(st.mid, 0.14));
+    og.addColorStop(1, 'rgba(255,255,255,0.22)');
+    ctx.fillStyle = og;
+    ctx.beginPath(); ctx.arc(cx, cy, outerR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Revolving HUD ticks
+    const hudR = outerR * 0.80;
+    const hudAngle = t * 0.35 * st.speed;
+    for (let i = 0; i < 48; i++) {
+      const a = hudAngle + i * (Math.PI * 2 / 48);
+      const major = i % 12 === 0;
+      const len = major ? 7 : 3;
+      ctx.strokeStyle = `rgba(255,255,255,${major ? 0.7 : 0.3})`;
+      ctx.lineWidth = major ? 1.4 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (hudR - len), cy + Math.sin(a) * (hudR - len));
+      ctx.lineTo(cx + Math.cos(a) * hudR, cy + Math.sin(a) * hudR);
+      ctx.stroke();
+    }
+
+    // Tilted equatorial orbits
+    for (let r = 0; r < 2; r++) {
+      const tilt = (r === 0 ? 0.22 : -0.18) + Math.sin(t * 0.5 * st.speed) * 0.05;
+      const rx = outerR * (r === 0 ? 0.94 : 0.84);
+      const ry = outerR * (r === 0 ? 0.24 : 0.16);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      ctx.strokeStyle = `rgba(255,255,255,${r === 0 ? 0.38 : 0.22})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      const nt = t * (r === 0 ? 1.1 : -0.85) * st.speed;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath(); ctx.arc(Math.cos(nt) * rx, Math.sin(nt) * ry, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Inner plasma core
+    const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, innerR * 1.15);
+    cg.addColorStop(0, 'rgba(255,255,255,0.85)');
+    cg.addColorStop(0.35, rgba(st.core, 0.7));
+    cg.addColorStop(0.7, rgba(st.mid, 0.4));
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(cx, cy, innerR * 1.15, 0, Math.PI * 2); ctx.fill();
+
+    // Undulating plasma ribbons
+    for (let wv = 0; wv < 3; wv++) {
+      const rot = t * (wv % 2 === 0 ? 1.15 : -0.95) * st.speed + wv * 1.2;
+      const lobes = 3 + wv;
+      ctx.beginPath();
+      for (let s = 0; s <= 72; s++) {
+        const th = s * (Math.PI * 2 / 72);
+        const amp = innerR * (0.14 + 0.04 * Math.sin(t * 2 + wv));
+        const rad = innerR * (0.72 + 0.08 * wv) + Math.sin(th * lobes + rot) * amp;
+        const px = cx + Math.cos(th) * rad, py = cy + Math.sin(th) * rad;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = wv === 0 ? rgba(st.core, 0.7) : (wv === 1 ? rgba(st.accent, 0.7) : 'rgba(255,255,255,0.6)');
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
 </script>
 </body>
 </html>
