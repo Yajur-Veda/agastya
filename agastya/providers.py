@@ -127,7 +127,14 @@ class ModelClient:
     ) -> Dict[str, Any]:
         last_err = ""
         for attempt in range(max_attempts):
-            resp = await client.post(url, headers=headers, json=json)
+            try:
+                resp = await client.post(url, headers=headers, json=json)
+            except (httpx.RequestError, httpx.TimeoutException) as exc:
+                last_err = f"Network/timeout error: {exc}"
+                if attempt == max_attempts - 1:
+                    raise ProviderError(last_err) from exc
+                await asyncio.sleep(1.0 * (2 ** attempt))
+                continue
             if resp.status_code < 400:
                 return resp.json()
             last_err = f"API error {resp.status_code}: {resp.text[:300]}"
@@ -257,7 +264,7 @@ class ModelClient:
     ) -> str:
         if not base_url:
             raise ProviderError(f"No base_url configured for provider '{self.config.provider}'.")
-        if self.config.provider not in {"ollama", "lmstudio"} and not api_key:
+        if self.config.provider.lower() not in {"ollama", "lmstudio"} and not api_key:
             raise ProviderError(f"Missing API key for provider '{self.config.provider}'.")
 
         url = f"{base_url}/chat/completions"

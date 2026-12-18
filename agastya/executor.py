@@ -96,28 +96,40 @@ class LocalMacExecutor:
             return f"Waited {action.seconds}s"
 
         if action.type == ActionType.OPEN_APP and action.text:
-            subprocess.run(["open", "-a", action.text], check=False)
+            await asyncio.to_thread(subprocess.run, ["open", "-a", action.text], check=False)
             await asyncio.sleep(0.4)
             return f"Opened app {action.text}"
 
-        if action.type == ActionType.TYPE and action.text:
-            escaped = action.text.replace("\\", "\\\\").replace('"', '\\"')
-            script = f'tell application "System Events" to keystroke "{escaped}"'
+        if action.type == ActionType.TYPE and (action.text or action.submit):
+            lines: list[str] = []
+            if action.text:
+                normalized_text = action.text.replace("\r\n", "\n").replace("\r", "\n")
+                for idx, part in enumerate(normalized_text.split("\n")):
+                    if idx > 0:
+                        lines.append('tell application "System Events" to key code 36')
+                    if part:
+                        escaped = part.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "    ")
+                        lines.append(f'tell application "System Events" to keystroke "{escaped}"')
             if action.submit:
-                script += '\ntell application "System Events" to key code 36'
-            subprocess.run(["osascript", "-e", script], check=False)
-            return f"Typed text ({len(action.text)} chars)" + (" + Enter" if action.submit else "")
+                lines.append('tell application "System Events" to key code 36')
+            if lines:
+                await asyncio.to_thread(subprocess.run, ["osascript", "-e", "\n".join(lines)], check=False)
+            return f"Typed text ({len(action.text or '')} chars)" + (" + Enter" if action.submit else "")
 
         if action.type == ActionType.HOTKEY and action.keys:
-            self._run_hotkey(action.keys)
+            await asyncio.to_thread(self._run_hotkey, action.keys)
             return f"Pressed hotkey {'+'.join(action.keys)}"
 
         if action.type in (ActionType.CLICK, ActionType.DOUBLE_CLICK, ActionType.RIGHT_CLICK, ActionType.MOVE):
+            if _CG is None:
+                return "CoreGraphics unavailable"
             px, py = self.resolve_coords(action)
             self._quartz_mouse(action.type, px, py)
             return f"{action.type.value} at ({px}, {py})"
 
         if action.type == ActionType.SCROLL:
+            if _CG is None:
+                return "CoreGraphics unavailable"
             self._quartz_scroll(int(action.dx), int(action.dy))
             return f"Scrolled ({action.dx}, {action.dy})"
 
@@ -145,11 +157,24 @@ class LocalMacExecutor:
         if not main_key:
             return
         using_clause = f" using {{{', '.join(modifiers)}}}" if modifiers else ""
-        key_codes = {"return": 36, "enter": 36, "space": 49, "esc": 53, "escape": 53, "tab": 48}
+        key_codes = {
+            "return": 36,
+            "enter": 36,
+            "space": 49,
+            "esc": 53,
+            "escape": 53,
+            "tab": 48,
+            "backspace": 51,
+            "delete": 51,
+            "left": 123,
+            "right": 124,
+            "down": 125,
+            "up": 126,
+        }
         if main_key in key_codes:
             script = f'tell application "System Events" to key code {key_codes[main_key]}{using_clause}'
         else:
-            escaped = main_key.replace('"', '\\"')
+            escaped = main_key.replace("\\", "\\\\").replace('"', '\\"')
             script = f'tell application "System Events" to keystroke "{escaped}"{using_clause}'
         subprocess.run(["osascript", "-e", script], check=False)
 

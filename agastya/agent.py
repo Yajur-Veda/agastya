@@ -54,6 +54,9 @@ class AgastyaAgent:
                 batch = await self._plan_batch(goal=goal, screen=screen, history=history)
                 llm_ms = int((time.perf_counter() - t1) * 1000)
 
+                if not batch:
+                    break
+
                 finished = False
                 for idx, action in enumerate(batch):
                     if self._cancelled or step_num >= self.config.max_steps:
