@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
         }
 
-        let orbSize: CGFloat = 110
+        let orbSize: CGFloat = 104
         let screenFrame = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let origin = CGPoint(
             x: screenFrame.maxX - orbSize - 28,
@@ -36,9 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         floatingPanel.isFloatingPanel = true
         floatingPanel.level = .floating
         floatingPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        floatingPanel.isMovableByWindowBackground = true
+        floatingPanel.isMovableByWindowBackground = false
         floatingPanel.contentViewController = NSHostingController(
-            rootView: HUDView(brain: brain, voice: voice)
+            rootView: HUDView(brain: brain, voice: voice, panel: floatingPanel)
         )
         floatingPanel.orderFrontRegardless()
 

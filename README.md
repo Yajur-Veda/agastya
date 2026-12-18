@@ -3,7 +3,9 @@
 # Agastya (अगस्त्य)
 
 **Open-source, hands-free voice & screen AI agent for macOS.**  
-*Floating HUD · Zero-Subprocess CoreGraphics · Action Batching · Any Model (Cloud or 100% Local)*
+*Revolving Floating AI Light · Zero-Subprocess CoreGraphics · Action Batching · Any Model (Cloud or 100% Local)*
+
+**[🌐 Live Website: shubhransh-gupta.github.io/agastya](https://shubhransh-gupta.github.io/agastya/)**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black.svg)](#quick-start)
