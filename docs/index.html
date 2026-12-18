@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agastya (अगस्त्य): the open-source floating AI companion for macOS</title>
+<meta name="description" content="Agastya is a free, open-source (MIT) alternative to OpenAI Skydive and FreeFall for macOS. A transparent floating Yogi AI orb that listens hands-free, sees your screen, and drives your apps with any model.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <span>🧘🏽‍♂️</span>
+      <span>Agastya · अगस्त्य</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#compare">Vs Skydive</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#quickstart">Install</a>
+      <a class="nav-gh" href="https://github.com/shubhransh-gupta/agastya">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap" style="border-top:none;">
+    <span class="badge">MIT Open Source · macOS 14+ Apple Silicon</span>
+    <h1>The open-source, hands-free alternative to OpenAI Skydive</h1>
+    <p class="lede">Speak naturally without touching your keyboard. Agastya floats as a transparent AI light orb on your screen, sees your desktop, and clicks, types, and scrolls across your apps—with Gemini, Claude, OpenAI, or 100% local Ollama.</p>
+    <div class="cta-row">
+      <a class="btn" href="https://github.com/shubhransh-gupta/agastya">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z"/></svg>
+        Star on GitHub
+      </a>
+      <a class="btn btn-secondary" href="#quickstart">Quick Start</a>
+    </div>
+
+    <div class="orb-stage">
+      <div class="orb" id="demo-orb" data-state="idle" title="Click to preview orb states">🧘🏽‍♂️</div>
+      <div class="orb-caption" id="orb-caption">Click orb to preview: <b>Idle</b> (saffron aura)</div>
+    </div>
+  </section>
+
+  <section class="wrap" id="features">
+    <h2>Built for speed and zero clutter</h2>
+    <ul>
+      <li><b>Transparent Floating AI Light Orb.</b> A single 68pt glowing Yogi orb (<code>🧘🏽‍♂️</code>) that floats above all apps and Spaces without blocking your screen.</li>
+      <li><b>Hands-Free Voice Control.</b> Press <code>Option + Space</code> (or tap the orb) and speak—Agastya auto-submits when you pause, with no keyboard required.</li>
+      <li><b>Multi-Action Batching.</b> Plans up to 4 deterministic steps per VLM turn (e.g., open app → focus URL bar → type + submit), cutting latency by 3–4×.</li>
+      <li><b>Zero-Subprocess CoreGraphics.</b> Direct <code>CGEvent</code> execution delivers sub-2ms clicks, double-clicks, typing, and scrolling.</li>
+      <li><b>Any Model, Cloud or Local.</b> Works with Google Gemini, Anthropic Claude, OpenAI, OpenRouter, DeepSeek, or completely offline via Ollama &amp; LM Studio.</li>
+    </ul>
+  </section>
+
+  <section class="wrap" id="compare">
+    <h2>Agastya vs. OpenAI Skydive vs. FreeFall</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>OpenAI Skydive</th>
+          <th>FreeFall</th>
+          <th>Agastya (अगस्त्य)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>License</td><td>Proprietary ($100+/mo)</td><td>MIT</td><td><b>MIT (Free)</b></td></tr>
+        <tr><td>Model Choice</td><td>OpenAI only</td><td>Any model / Local</td><td><b>Any model / Local</b></td></tr>
+        <tr><td>UI Footprint</td><td>Floating HUD</td><td>Menu bar</td><td><b>Transparent AI Light Orb</b></td></tr>
+        <tr><td>Hands-Free Voice</td><td>Yes</td><td>Push-to-talk</td><td><b>Silence Auto-Run + ⌥Space</b></td></tr>
+        <tr><td>Safety Gate + Kill Switch</td><td>Yes</td><td>Yes (Esc×2)</td><td><b>Yes (Esc×2 + Confirm Gate)</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="wrap" id="privacy">
+    <h2>Privacy &amp; safety by design</h2>
+    <ul>
+      <li><b>Safety Gate.</b> Sensitive actions (payments, checkout, deletions, <code>rm -rf</code>, <code>sudo</code>, sending messages) pause for explicit confirmation before executing.</li>
+      <li><b>Instant Kill Switch.</b> Press <code>Esc</code> twice anywhere on macOS to immediately halt execution.</li>
+      <li><b>Dry-Run &amp; Guide Modes.</b> Simulate actions safely or highlight target coordinates visually without clicking.</li>
+      <li><b>Zero Telemetry.</b> Runs locally on your Mac; switch to Ollama for 100% offline privacy.</li>
+    </ul>
+  </section>
+
+  <section class="wrap" id="quickstart">
+    <h2>Quick Start</h2>
+<pre><code>git clone https://github.com/shubhransh-gupta/agastya.git
+cd agastya
+make setup
+uv run agastya config --provider gemini --api-key "YOUR_API_KEY"
+make app
+
+# Terminal 1: start the Brain
+make serve
+
+# Terminal 2: launch the floating AI Light Orb
+open build/Agastya.app</code></pre>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Agastya (अगस्त्य) · MIT License · <a href="https://github.com/shubhransh-gupta/agastya">github.com/shubhransh-gupta/agastya</a>
+  </div>
+</footer>
+
+<script>
+  const orb = document.getElementById('demo-orb');
+  const cap = document.getElementById('orb-caption');
+  const states = [
+    { key: 'idle', label: '<b>Idle</b> (calm saffron aura)' },
+    { key: 'listening', label: '<b>Listening</b> (hands-free voice ripple)' },
+    { key: 'driving', label: '<b>Driving</b> (executing desktop actions)' }
+  ];
+  let idx = 0;
+  orb.addEventListener('click', () => {
+    idx = (idx + 1) % states.length;
+    orb.dataset.state = states[idx].key;
+    cap.innerHTML = 'Click orb to preview: ' + states[idx].label;
+  });
+</script>
+</body>
+</html>

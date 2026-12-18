@@ -12,33 +12,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "paperplane.fill", accessibilityDescription: "Agastya")
+            button.title = "🧘🏽‍♂️"
             button.action = #selector(togglePanel)
             button.target = self
         }
 
-        let panelWidth: CGFloat = 390
-        let panelHeight: CGFloat = 460
+        let orbSize: CGFloat = 110
         let screenFrame = NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let origin = CGPoint(
-            x: screenFrame.maxX - panelWidth - 20,
-            y: screenFrame.maxY - panelHeight - 20
+            x: screenFrame.maxX - orbSize - 28,
+            y: screenFrame.maxY - orbSize - 28
         )
 
         floatingPanel = NSPanel(
-            contentRect: CGRect(origin: origin, size: CGSize(width: panelWidth, height: panelHeight)),
-            styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
+            contentRect: CGRect(origin: origin, size: CGSize(width: orbSize, height: orbSize)),
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        floatingPanel.titleVisibility = .hidden
-        floatingPanel.titlebarAppearsTransparent = true
+        floatingPanel.isOpaque = false
+        floatingPanel.backgroundColor = .clear
+        floatingPanel.hasShadow = false
         floatingPanel.isFloatingPanel = true
         floatingPanel.level = .floating
         floatingPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         floatingPanel.isMovableByWindowBackground = true
-        floatingPanel.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.92)
-        floatingPanel.hasShadow = true
         floatingPanel.contentViewController = NSHostingController(
             rootView: HUDView(brain: brain, voice: voice)
         )
