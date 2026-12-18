@@ -8,30 +8,34 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from .config import AgastyaConfig
-from .models import ActionType, AgentAction, ScreenState
+from .models import AgentAction, ScreenState
 
-SYSTEM_PROMPT = """You are Agastya, an intelligent macOS desktop assistant.
-You observe the user's current screen (screenshot + active app/window) and execute their goal step by step.
+SYSTEM_PROMPT = """You are Agastya, an ultra-fast macOS desktop assistant.
+You observe the user's current screen (screenshot + active app/window) and execute their goal with minimal latency.
 
-Respond with ONLY a single JSON object (no markdown fences, no extra prose) representing the NEXT atomic action:
+Respond with ONLY valid JSON (no markdown fences, no extra prose): either a single action object OR a JSON array of 1 to 4 deterministic consecutive actions to execute before re-observing the screen.
+
+Action schema:
 {
   "type": "click" | "double_click" | "right_click" | "move" | "type" | "hotkey" | "scroll" | "open_app" | "wait" | "ask_user" | "done",
   "x": 0.5,
   "y": 0.5,
   "normalized": true,
   "text": "text to type, app name for open_app, or message for ask_user/done",
-  "keys": ["cmd", "space"],
+  "submit": false,
+  "keys": ["cmd", "l"],
   "dx": 0,
   "dy": 0,
-  "seconds": 0.5,
-  "reason": "brief explanation of why this step is taken"
+  "seconds": 0.3,
+  "reason": "brief explanation"
 }
 
-Rules:
+Speed & Accuracy Rules:
+- Batch deterministic sequences when safe (e.g. [{"type":"open_app","text":"Google Chrome"},{"type":"hotkey","keys":["cmd","l"]},{"type":"type","text":"https://linkedin.com","submit":true}]).
+- Set "submit": true on "type" when you want to press Return immediately after typing (e.g. URLs, search boxes).
 - Coordinates x and y MUST be normalized floats between 0.0 and 1.0 (0.0,0.0 is top-left; 1.0,1.0 is bottom-right).
-- Prefer "open_app" (e.g. text="Safari") or "hotkey" (e.g. ["cmd", "space"]) when launching apps instead of hunting for small Dock icons.
-- Use "type" only after the target input field is focused.
-- Use "ask_user" if the screen is ambiguous, requires login/credentials, or needs clarification.
+- Prefer "open_app" or "hotkey" over hunting for Dock icons.
+- Use "ask_user" if login/credentials or clarification is needed.
 - Use "done" as soon as the user's goal is visibly complete on screen.
 """
 
@@ -40,23 +44,44 @@ class ProviderError(RuntimeError):
     """Raised when an LLM provider request fails or returns an invalid response."""
 
 
+def _strip_fences(raw_text: str) -> str:
+    text = raw_text.strip()
+    fence_match = re.search(r"```(?:json)?\s*([\[{].*?[\]}])\s*```", text, re.DOTALL)
+    if fence_match:
+        return fence_match.group(1)
+    match = re.search(r"([\[{].*[\]}])", text, re.DOTALL)
+    return match.group(1) if match else text
+
+
 def extract_json_object(raw_text: str) -> Dict[str, Any]:
     """Parse a JSON object from raw model output, stripping markdown fences if present."""
-    text = raw_text.strip()
-    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
-    if fence_match:
-        text = fence_match.group(1)
-    else:
-        brace_match = re.search(r"\{.*\}", text, re.DOTALL)
-        if brace_match:
-            text = brace_match.group(0)
+    text = _strip_fences(raw_text)
     try:
         parsed = json.loads(text)
     except json.JSONDecodeError as exc:
         raise ProviderError(f"Model did not return valid JSON: {raw_text[:240]}") from exc
+    if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict):
+        return parsed[0]
     if not isinstance(parsed, dict):
         raise ProviderError(f"Expected JSON object from model, got {type(parsed).__name__}")
     return parsed
+
+
+def extract_action_batch(raw_text: str) -> List[AgentAction]:
+    """Parse either a single action object or a batch array of actions from model output."""
+    text = _strip_fences(raw_text)
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ProviderError(f"Model did not return valid JSON: {raw_text[:240]}") from exc
+
+    if isinstance(parsed, dict):
+        return [AgentAction.from_dict(parsed)]
+    if isinstance(parsed, list):
+        actions = [AgentAction.from_dict(item) for item in parsed if isinstance(item, dict)]
+        if actions:
+            return actions[:4]
+    raise ProviderError(f"Expected JSON object or action array, got {type(parsed).__name__}")
 
 
 def build_user_prompt(goal: str, screen: ScreenState, history: List[AgentAction]) -> str:
@@ -70,16 +95,26 @@ def build_user_prompt(goal: str, screen: ScreenState, history: List[AgentAction]
         f"Active Window: {screen.active_window or 'Unknown'}\n"
         f"Screen Resolution: {screen.width}x{screen.height}\n"
         f"Recent Actions:\n{history_block}\n\n"
-        "Decide the single next action as JSON."
+        "Respond with JSON action or short action batch."
     )
 
 
 class ModelClient:
-    """Model-agnostic vision+text client supporting Gemini, OpenAI, Anthropic, and local Ollama/LM Studio."""
+    """Model-agnostic vision+text client with persistent HTTP connection pooling."""
 
     def __init__(self, config: AgastyaConfig, timeout: float = 45.0) -> None:
         self.config = config
         self.timeout = timeout
+        self._http: Optional[httpx.AsyncClient] = None
+
+    def _get_http(self) -> httpx.AsyncClient:
+        if self._http is None or self._http.is_closed:
+            self._http = httpx.AsyncClient(timeout=self.timeout)
+        return self._http
+
+    async def aclose(self) -> None:
+        if self._http is not None and not self._http.is_closed:
+            await self._http.aclose()
 
     async def _post_with_retry(
         self,
@@ -98,15 +133,15 @@ class ModelClient:
             last_err = f"API error {resp.status_code}: {resp.text[:300]}"
             if resp.status_code not in {429, 502, 503, 504} or attempt == max_attempts - 1:
                 raise ProviderError(last_err)
-            await asyncio.sleep(1.5 * (2 ** attempt))
+            await asyncio.sleep(1.0 * (2 ** attempt))
         raise ProviderError(last_err)
 
-    async def plan_next_action(
+    async def plan_next_actions(
         self,
         goal: str,
         screen: ScreenState,
         history: List[AgentAction],
-    ) -> AgentAction:
+    ) -> List[AgentAction]:
         provider = self.config.provider.lower()
         model = self.config.resolved_model()
         api_key = self.config.resolved_api_key()
@@ -120,8 +155,16 @@ class ModelClient:
         else:
             raw = await self._call_openai_compatible(model, api_key, base_url, prompt, screen)
 
-        data = extract_json_object(raw)
-        return AgentAction.from_dict(data)
+        return extract_action_batch(raw)
+
+    async def plan_next_action(
+        self,
+        goal: str,
+        screen: ScreenState,
+        history: List[AgentAction],
+    ) -> AgentAction:
+        actions = await self.plan_next_actions(goal, screen, history)
+        return actions[0]
 
     async def _call_gemini(
         self,
@@ -155,8 +198,7 @@ class ModelClient:
                 "responseMimeType": "application/json",
             },
         }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            body = await self._post_with_retry(client, url, json=payload)
+        body = await self._post_with_retry(self._get_http(), url, json=payload)
         try:
             return body["candidates"][0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError) as exc:
@@ -199,8 +241,7 @@ class ModelClient:
                 }
             ],
         }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            body = await self._post_with_retry(client, url, headers=headers, json=payload)
+        body = await self._post_with_retry(self._get_http(), url, headers=headers, json=payload)
         try:
             return body["content"][0]["text"]
         except (KeyError, IndexError) as exc:
@@ -243,8 +284,7 @@ class ModelClient:
                 },
             ],
         }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            body = await self._post_with_retry(client, url, headers=headers, json=payload)
+        body = await self._post_with_retry(self._get_http(), url, headers=headers, json=payload)
         try:
             return body["choices"][0]["message"]["content"]
         except (KeyError, IndexError) as exc:

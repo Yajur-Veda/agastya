@@ -60,7 +60,7 @@ class AgastyaConfig:
     ws_host: str = "127.0.0.1"
     ws_port: int = 8765
     max_steps: int = 20
-    step_delay: float = 0.6
+    step_delay: float = 0.15
     require_confirmation: bool = True
     extra: Dict[str, Any] = field(default_factory=dict)
 
@@ -108,7 +108,7 @@ class AgastyaConfig:
             ws_host=os.environ.get("AGASTYA_WS_HOST") or data.get("ws_host") or "127.0.0.1",
             ws_port=int(os.environ.get("AGASTYA_WS_PORT") or data.get("ws_port") or 8765),
             max_steps=int(os.environ.get("AGASTYA_MAX_STEPS") or data.get("max_steps") or 20),
-            step_delay=float(os.environ.get("AGASTYA_STEP_DELAY") or data.get("step_delay") or 0.6),
+            step_delay=float(os.environ.get("AGASTYA_STEP_DELAY") or data.get("step_delay") or 0.15),
             require_confirmation=bool(data.get("require_confirmation", True)),
             extra=data.get("extra") or {},
         )

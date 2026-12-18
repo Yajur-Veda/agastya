@@ -40,14 +40,14 @@ def get_frontmost_app() -> Tuple[str, str]:
         return "", ""
 
 
-def capture_screen(max_width: int = 1440, quality: int = 75) -> ScreenState:
+def capture_screen(max_width: int = 1280, quality: int = 65) -> ScreenState:
     """Capture the main display on macOS using screencapture and return a compressed ScreenState."""
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
         tmp_path = Path(tmp.name)
 
     try:
         subprocess.run(
-            ["screencapture", "-x", "-C", str(tmp_path)],
+            ["screencapture", "-x", "-C", "-t", "jpg", str(tmp_path)],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -55,13 +55,14 @@ def capture_screen(max_width: int = 1440, quality: int = 75) -> ScreenState:
         )
         with Image.open(tmp_path) as img:
             orig_w, orig_h = img.size
-            rgb = img.convert("RGB")
             if orig_w > max_width:
                 ratio = max_width / float(orig_w)
-                rgb = rgb.resize((max_width, int(orig_h * ratio)), Image.Resampling.LANCZOS)
-            buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=quality, optimize=True)
-            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+                rgb = img.convert("RGB").resize((max_width, int(orig_h * ratio)), Image.Resampling.BILINEAR)
+                buf = io.BytesIO()
+                rgb.save(buf, format="JPEG", quality=quality)
+                b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+            else:
+                b64 = base64.b64encode(tmp_path.read_bytes()).decode("ascii")
     finally:
         tmp_path.unlink(missing_ok=True)
 

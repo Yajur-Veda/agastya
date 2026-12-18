@@ -44,6 +44,7 @@ class AgentAction:
     seconds: float = 0.5               # Wait duration
     reason: str = ""                   # Human-readable rationale for HUD/logs
     normalized: bool = True            # Whether x/y are normalized [0.0..1.0]
+    submit: bool = False               # Whether to press Return after typing
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -57,6 +58,7 @@ class AgentAction:
             "seconds": self.seconds,
             "reason": self.reason,
             "normalized": self.normalized,
+            "submit": self.submit,
         }
 
     @classmethod
@@ -77,6 +79,7 @@ class AgentAction:
             seconds=float(data.get("seconds") or 0.5),
             reason=str(data.get("reason") or ""),
             normalized=bool(data.get("normalized", True)),
+            submit=bool(data.get("submit", False)),
         )
 
 

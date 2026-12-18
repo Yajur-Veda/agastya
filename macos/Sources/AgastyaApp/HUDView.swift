@@ -32,18 +32,36 @@ struct HUDView: View {
             logSection
 
             HStack {
+                Toggle("Hands-Free Voice", isOn: $brain.handsFreeMode)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption)
+                Spacer()
+                Text("⌥Space mic · Esc×2 halt")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+
+            HStack {
                 Text(brain.statusText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
-                Text("Esc ×2 to halt")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
             }
         }
         .padding(14)
-        .frame(width: 390, height: 430)
+        .frame(width: 390, height: 460)
+        .onAppear {
+            voice.setAutoSubmit(brain.handsFreeMode)
+            voice.onAutoSubmit = { spoken in
+                brain.promptText = spoken
+                brain.sendGoal(spoken, mode: brain.selectedMode)
+            }
+        }
+        .onChange(of: brain.handsFreeMode) { _, newVal in
+            voice.setAutoSubmit(newVal)
+        }
         .onChange(of: voice.transcript) { _, newValue in
             if !newValue.isEmpty {
                 brain.promptText = newValue

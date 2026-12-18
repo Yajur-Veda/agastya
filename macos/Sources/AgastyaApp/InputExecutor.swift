@@ -13,6 +13,7 @@ struct ActionPayload: Sendable {
     let dy: Double
     let seconds: Double
     let reason: String
+    let submit: Bool
 }
 
 enum InputExecutor {
@@ -76,7 +77,10 @@ enum InputExecutor {
         case "type":
             if let text = action.text {
                 typeText(text)
-                return "Typed \(text.count) chars"
+                if action.submit {
+                    pressHotkey(["return"])
+                }
+                return "Typed \(text.count) chars" + (action.submit ? " + Return" : "")
             }
             return "Nothing to type"
 

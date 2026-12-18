@@ -8,10 +8,18 @@ final class VoiceManager: ObservableObject {
     @Published var transcript = ""
     @Published var errorMessage: String?
 
+    var onAutoSubmit: ((String) -> Void)?
+
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     private let audioEngine = AVAudioEngine()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
+    private var silenceTimer: Timer?
+    private var autoSubmitEnabled = true
+
+    func setAutoSubmit(_ enabled: Bool) {
+        autoSubmitEnabled = enabled
+    }
 
     func toggleListening() {
         if isListening {
@@ -35,6 +43,8 @@ final class VoiceManager: ObservableObject {
     }
 
     func stopListening() {
+        silenceTimer?.invalidate()
+        silenceTimer = nil
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
         recognitionRequest?.endAudio()
@@ -42,6 +52,20 @@ final class VoiceManager: ObservableObject {
         recognitionRequest = nil
         recognitionTask = nil
         isListening = false
+    }
+
+    private func resetSilenceTimer() {
+        silenceTimer?.invalidate()
+        guard autoSubmitEnabled else { return }
+        silenceTimer = Timer.scheduledTimer(withTimeInterval: 1.15, repeats: false) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let spoken = self.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !spoken.isEmpty else { return }
+                self.stopListening()
+                self.onAutoSubmit?(spoken)
+            }
+        }
     }
 
     private func beginSession() {
@@ -72,7 +96,11 @@ final class VoiceManager: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if let result {
-                    self.transcript = result.bestTranscription.formattedString
+                    let text = result.bestTranscription.formattedString
+                    if text != self.transcript {
+                        self.transcript = text
+                        self.resetSilenceTimer()
+                    }
                 }
                 if error != nil || (result?.isFinal ?? false) {
                     self.stopListening()

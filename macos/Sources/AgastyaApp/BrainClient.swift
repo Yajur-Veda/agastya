@@ -25,7 +25,8 @@ final class BrainClient: ObservableObject {
     @Published var logs: [StepLogEntry] = []
     @Published var pendingConfirmation: PendingConfirmation?
     @Published var promptText = ""
-    @Published var selectedMode = "dry_run"
+    @Published var selectedMode = "drive"
+    @Published var handsFreeMode = true
 
     private var wsTask: URLSessionWebSocketTask?
     private let url = URL(string: "ws://127.0.0.1:8765")!
@@ -148,7 +149,8 @@ final class BrainClient: ObservableObject {
                 dx: (actDict["dx"] as? Double) ?? 0,
                 dy: (actDict["dy"] as? Double) ?? 0,
                 seconds: (actDict["seconds"] as? Double) ?? 0.5,
-                reason: (actDict["reason"] as? String) ?? ""
+                reason: (actDict["reason"] as? String) ?? "",
+                submit: (actDict["submit"] as? Bool) ?? false
             )
             let outcome = InputExecutor.execute(action: payload, mode: mode)
             sendJSON([
