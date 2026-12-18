@@ -20,6 +20,22 @@ _kCGEventMouseMoved = 5
 _kCGScrollEventUnitPixel = 0
 _kCGMouseEventClickState = 1
 
+_kCGEventFlagMaskShift = 0x00020000
+_kCGEventFlagMaskControl = 0x00040000
+_kCGEventFlagMaskAlternate = 0x00080000
+_kCGEventFlagMaskCommand = 0x00100000
+
+_KEY_CODES = {
+    "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
+    "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19,
+    "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25, "7": 26, "-": 27, "8": 28,
+    "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "return": 36,
+    "enter": 36, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43,
+    "/": 44, "n": 45, "m": 46, ".": 47, "tab": 48, "space": 49, "`": 50,
+    "backspace": 51, "delete": 51, "esc": 53, "escape": 53,
+    "left": 123, "right": 124, "down": 125, "up": 126,
+}
+
 
 class _CGPoint(ctypes.Structure):
     _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
@@ -31,24 +47,23 @@ def _load_coregraphics():
         return None
     cg = ctypes.CDLL(path)
     cg.CGEventCreateMouseEvent.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_uint32,
-        _CGPoint,
-        ctypes.c_uint32,
+        ctypes.c_void_p, ctypes.c_uint32, _CGPoint, ctypes.c_uint32,
     ]
     cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
     cg.CGEventCreateScrollWheelEvent.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_uint32,
-        ctypes.c_uint32,
-        ctypes.c_int32,
-        ctypes.c_int32,
+        ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32, ctypes.c_int32,
     ]
     cg.CGEventCreateScrollWheelEvent.restype = ctypes.c_void_p
+    cg.CGEventCreateKeyboardEvent.argtypes = [
+        ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool,
+    ]
+    cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+    cg.CGEventKeyboardSetUnicodeString.argtypes = [
+        ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16),
+    ]
+    cg.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
     cg.CGEventSetIntegerValueField.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_uint32,
-        ctypes.c_int64,
+        ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int64,
     ]
     cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
     cg.CFRelease.argtypes = [ctypes.c_void_p]
@@ -97,27 +112,22 @@ class LocalMacExecutor:
 
         if action.type == ActionType.OPEN_APP and action.text:
             await asyncio.to_thread(subprocess.run, ["open", "-a", action.text], check=False)
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(0.35)
             return f"Opened app {action.text}"
 
         if action.type == ActionType.TYPE and (action.text or action.submit):
-            lines: list[str] = []
+            if _CG is None:
+                return "CoreGraphics unavailable"
             if action.text:
-                normalized_text = action.text.replace("\r\n", "\n").replace("\r", "\n")
-                for idx, part in enumerate(normalized_text.split("\n")):
-                    if idx > 0:
-                        lines.append('tell application "System Events" to key code 36')
-                    if part:
-                        escaped = part.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "    ")
-                        lines.append(f'tell application "System Events" to keystroke "{escaped}"')
+                self._quartz_type(action.text)
             if action.submit:
-                lines.append('tell application "System Events" to key code 36')
-            if lines:
-                await asyncio.to_thread(subprocess.run, ["osascript", "-e", "\n".join(lines)], check=False)
+                self._quartz_key(36, 0)
             return f"Typed text ({len(action.text or '')} chars)" + (" + Enter" if action.submit else "")
 
         if action.type == ActionType.HOTKEY and action.keys:
-            await asyncio.to_thread(self._run_hotkey, action.keys)
+            if _CG is None:
+                return "CoreGraphics unavailable"
+            self._run_hotkey(action.keys)
             return f"Pressed hotkey {'+'.join(action.keys)}"
 
         if action.type in (ActionType.CLICK, ActionType.DOUBLE_CLICK, ActionType.RIGHT_CLICK, ActionType.MOVE):
@@ -135,48 +145,64 @@ class LocalMacExecutor:
 
         return f"No-op for {action.type.value}"
 
+    def _quartz_key(self, key_code: int, flags: int) -> None:
+        if _CG is None:
+            return
+        down = _CG.CGEventCreateKeyboardEvent(None, key_code, True)
+        up = _CG.CGEventCreateKeyboardEvent(None, key_code, False)
+        if down and up:
+            if flags:
+                _CG.CGEventSetFlags(down, flags)
+                _CG.CGEventSetFlags(up, flags)
+            _CG.CGEventPost(_kCGHIDEventTap, down)
+            _CG.CGEventPost(_kCGHIDEventTap, up)
+        if down:
+            _CG.CFRelease(down)
+        if up:
+            _CG.CFRelease(up)
+
+    def _quartz_type(self, text: str) -> None:
+        if _CG is None:
+            return
+        utf16 = text.encode("utf-16-le")
+        units = [int.from_bytes(utf16[i:i + 2], "little") for i in range(0, len(utf16), 2)]
+        for i in range(0, len(units), 20):
+            chunk = units[i:i + 20]
+            arr = (ctypes.c_uint16 * len(chunk))(*chunk)
+            down = _CG.CGEventCreateKeyboardEvent(None, 0, True)
+            up = _CG.CGEventCreateKeyboardEvent(None, 0, False)
+            if down and up:
+                _CG.CGEventKeyboardSetUnicodeString(down, len(chunk), arr)
+                _CG.CGEventKeyboardSetUnicodeString(up, len(chunk), arr)
+                _CG.CGEventPost(_kCGHIDEventTap, down)
+                _CG.CGEventPost(_kCGHIDEventTap, up)
+            if down:
+                _CG.CFRelease(down)
+            if up:
+                _CG.CFRelease(up)
+
     def _run_hotkey(self, keys: list[str]) -> None:
-        modifiers = []
+        flags = 0
         main_key = ""
         mod_map = {
-            "cmd": "command down",
-            "command": "command down",
-            "ctrl": "control down",
-            "control": "control down",
-            "alt": "option down",
-            "option": "option down",
-            "shift": "shift down",
+            "cmd": _kCGEventFlagMaskCommand,
+            "command": _kCGEventFlagMaskCommand,
+            "ctrl": _kCGEventFlagMaskControl,
+            "control": _kCGEventFlagMaskControl,
+            "alt": _kCGEventFlagMaskAlternate,
+            "option": _kCGEventFlagMaskAlternate,
+            "shift": _kCGEventFlagMaskShift,
         }
         for k in keys:
             low = k.lower().strip()
             if low in mod_map:
-                modifiers.append(mod_map[low])
+                flags |= mod_map[low]
             else:
                 main_key = low
 
-        if not main_key:
-            return
-        using_clause = f" using {{{', '.join(modifiers)}}}" if modifiers else ""
-        key_codes = {
-            "return": 36,
-            "enter": 36,
-            "space": 49,
-            "esc": 53,
-            "escape": 53,
-            "tab": 48,
-            "backspace": 51,
-            "delete": 51,
-            "left": 123,
-            "right": 124,
-            "down": 125,
-            "up": 126,
-        }
-        if main_key in key_codes:
-            script = f'tell application "System Events" to key code {key_codes[main_key]}{using_clause}'
-        else:
-            escaped = main_key.replace("\\", "\\\\").replace('"', '\\"')
-            script = f'tell application "System Events" to keystroke "{escaped}"{using_clause}'
-        subprocess.run(["osascript", "-e", script], check=False)
+        code = _KEY_CODES.get(main_key)
+        if code is not None:
+            self._quartz_key(code, flags)
 
     def _post_mouse(self, event_type: int, x: int, y: int, button: int, click_state: int = 0) -> None:
         if _CG is None:

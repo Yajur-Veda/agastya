@@ -127,40 +127,46 @@ enum InputExecutor {
     }
 
     private static func typeText(_ text: String) {
-        for scalar in text.utf16 {
-            var codeUnit = scalar
+        let units = Array(text.utf16)
+        var idx = 0
+        while idx < units.count {
+            let end = min(idx + 20, units.count)
+            var slice = Array(units[idx..<end])
             if let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
                let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) {
-                down.keyboardSetUnicodeString(stringLength: 1, unicodeString: &codeUnit)
-                up.keyboardSetUnicodeString(stringLength: 1, unicodeString: &codeUnit)
+                down.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
+                up.keyboardSetUnicodeString(stringLength: slice.count, unicodeString: &slice)
                 down.post(tap: .cghidEventTap)
                 up.post(tap: .cghidEventTap)
             }
+            idx = end
         }
     }
 
     private static func pressHotkey(_ keys: [String]) {
         var flags: CGEventFlags = []
         var keyCode: CGKeyCode?
+        let map: [String: CGKeyCode] = [
+            "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
+            "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19,
+            "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25, "7": 26, "-": 27, "8": 28,
+            "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "return": 36,
+            "enter": 36, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43,
+            "/": 44, "n": 45, "m": 46, ".": 47, "tab": 48, "space": 49, "`": 50,
+            "backspace": 51, "delete": 51, "esc": 53, "escape": 53,
+            "left": 123, "right": 124, "down": 125, "up": 126
+        ]
         for raw in keys {
-            switch raw.lowercased().trimmingCharacters(in: .whitespaces) {
+            let low = raw.lowercased().trimmingCharacters(in: .whitespaces)
+            switch low {
             case "cmd", "command": flags.insert(.maskCommand)
             case "shift": flags.insert(.maskShift)
             case "ctrl", "control": flags.insert(.maskControl)
             case "alt", "option": flags.insert(.maskAlternate)
-            case "space": keyCode = 49
-            case "return", "enter": keyCode = 36
-            case "tab": keyCode = 48
-            case "esc", "escape": keyCode = 53
-            case "backspace", "delete": keyCode = 51
-            case "c": keyCode = 8
-            case "v": keyCode = 9
-            case "a": keyCode = 0
-            case "l": keyCode = 37
-            case "w": keyCode = 13
-            case "q": keyCode = 12
-            case "t": keyCode = 17
-            default: break
+            default:
+                if let mapped = map[low] {
+                    keyCode = mapped
+                }
             }
         }
         guard let code = keyCode else { return }

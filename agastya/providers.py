@@ -102,7 +102,7 @@ def build_user_prompt(goal: str, screen: ScreenState, history: List[AgentAction]
 class ModelClient:
     """Model-agnostic vision+text client with persistent HTTP connection pooling."""
 
-    def __init__(self, config: AgastyaConfig, timeout: float = 45.0) -> None:
+    def __init__(self, config: AgastyaConfig, timeout: float = 15.0) -> None:
         self.config = config
         self.timeout = timeout
         self._http: Optional[httpx.AsyncClient] = None
@@ -202,6 +202,7 @@ class ModelClient:
             ],
             "generationConfig": {
                 "temperature": 0.1,
+                "maxOutputTokens": 256,
                 "responseMimeType": "application/json",
             },
         }
@@ -275,6 +276,7 @@ class ModelClient:
         payload: Dict[str, Any] = {
             "model": model,
             "temperature": 0.1,
+            "max_tokens": 256,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {

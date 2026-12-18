@@ -40,7 +40,7 @@ def get_frontmost_app() -> Tuple[str, str]:
         return "", ""
 
 
-def capture_screen(max_width: int = 1280, quality: int = 65) -> ScreenState:
+def capture_screen(max_width: int = 960, quality: int = 55) -> ScreenState:
     """Capture the main display on macOS using screencapture and return a compressed ScreenState."""
     with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp:
         tmp_path = Path(tmp.name)
