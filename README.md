@@ -1,52 +1,62 @@
 <div align="center">
 
+<img src="docs/og.jpg" alt="Agastya — Open-source hands-free AI agent for macOS" width="100%" style="border-radius:12px;" />
+
 # Agastya (अगस्त्य)
 
 **Open-source, hands-free voice & screen AI agent for macOS.**  
-*Revolving Floating AI Light · Zero-Subprocess CoreGraphics · Action Batching · Any Model (Cloud or 100% Local)*
+*Holographic Floating AI Orb · Zero-Subprocess CoreGraphics · Multi-Action Batching · Cloud or 100% Local Ollama*
 
-**[🌐 Live Website: yajur-veda.github.io/agastya](https://yajur-veda.github.io/agastya/)**
-
+[![Website](https://img.shields.io/badge/Website-yajur--veda.github.io%2Fagastya-0ea5e9.svg)](https://yajur-veda.github.io/agastya/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black.svg)](#quick-start)
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138.svg)](#architecture)
-[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg)](#quick-start)
+[![GitHub Stars](https://img.shields.io/github/stars/Yajur-Veda/agastya?style=social)](https://github.com/Yajur-Veda/agastya/stargazers)
 
 </div>
 
 ---
 
-**Agastya** (*named after Rishi Agastya*) is a free, MIT-licensed, model-agnostic alternative to **OpenAI Skydive** and **FreeFall**. It floats unobtrusively on your macOS desktop, listens hands-free via Apple Speech Recognition, sees your screen, and drives any Mac app with sub-millisecond native `CGEvent` execution.
+**One-line install (macOS 14+ Apple Silicon):**
+
+```bash
+curl -fsSL https://yajur-veda.github.io/agastya/install.sh | sh
+```
+
+**Agastya** (*named after Rishi Agastya*, built under [**Yajur-Veda**](https://github.com/Yajur-Veda)) is a free, MIT-licensed, model-agnostic alternative to **OpenAI Skydive** and **FreeFall**. It floats as a translucent **60fps holographic plasma sphere** over your desktop, listens hands-free via Apple Speech Recognition, sees your screen, and drives any Mac app with sub-millisecond native `CGEvent` execution.
 
 ## Why Agastya?
 
 | Feature | OpenAI Skydive | FreeFall | **Agastya (अगस्त्य)** |
 | :--- | :---: | :---: | :---: |
-| **Open Source (MIT)** | ❌ | ✅ | ✅ |
+| **Open Source (MIT)** | ❌ ($100+/mo) | ✅ | ✅ |
 | **Bring Any Model** (Gemini, Claude, GPT, DeepSeek, OpenRouter) | ❌ | ✅ | ✅ |
 | **100% Offline Local Mode** (Ollama / LM Studio) | ❌ | ✅ | ✅ |
-| **Always-On Floating HUD** (`NSPanel`, all Spaces) | ✅ | Menu Bar | ✅ |
+| **Transparent Holographic Orb UI** (60fps `Canvas`, free drag) | HUD | Menu Bar | ✅ |
 | **Hands-Free Voice Auto-Run** (`⌥Space` + silence commit) | ✅ | Push-to-talk | ✅ |
 | **Multi-Action Batching** (up to 4 steps per VLM turn) | ✅ | Streaming | ✅ |
-| **Zero-Subprocess `CGEvent` Mouse & Scroll** | Native | Native | ✅ |
+| **Zero-Subprocess `CGEvent` Mouse & Keyboard** | Native | Native | ✅ |
 | **Safety Gate + `Esc × 2` Kill Switch** | ✅ | ✅ | ✅ |
+
+## Measured Latency Benchmarks (Apple Silicon, macOS)
+
+| Stage | Before (Subprocess) | After (Native) | Speedup |
+| :--- | :---: | :---: | :---: |
+| Mouse move (`CGEvent` warm) | `~1,800 ms` (`swift -e`) | **`0.009 ms`** (`ctypes` `CGEvent`) | **~200,000×** |
+| Keyboard / Hotkey (`TYPE` / `HOTKEY`) | `165.6 ms` (`osascript`) | **`< 2 ms`** (`CGEvent` Unicode) | **~80×** |
+| Screen Capture (`960px / q55`) | `402 ms` (`95.8 KB`) | **`365 ms`** (`38.3 KB`, 2.5× smaller) | **2.5× payload** |
+| Planning (`gemini-3.5-flash-lite`) | Single action/turn | **`1.55 s`** (up to 4 batched actions) | **3–4× fewer turns** |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U["Voice (SFSpeechRecognizer) / Text"] --> HUD["Floating SwiftUI HUD (Agastya.app)"]
+    U["Voice (SFSpeechRecognizer) / Text"] --> HUD["60fps Holographic Orb (Agastya.app)"]
     HUD <-->|"Local WebSocket ws://127.0.0.1:8765"| B["Python Brain (AgastyaAgent)"]
     B -->|"Persistent HTTP Pool + Action Batching"| VLM["Gemini / Claude / OpenAI / Ollama"]
     B -->|"Safety Gate"| SG["Confirmation Prompt"]
-    HUD -->|"CGEvent / NSWorkspace"| OS["macOS Desktop & Apps"]
+    HUD -->|"CGEvent / CGDisplayCreateImage"| OS["macOS Desktop & Apps"]
 ```
-
-### Speed Optimizations
-1. **Multi-Action Batching**: Plans up to 4 deterministic steps per VLM round-trip (e.g., `open_app` → `cmd+l` → `type + submit`), cutting multi-step tasks by 3–4×.
-2. **Zero-Subprocess `CGEvent`**: Direct `ctypes` bindings to `CoreGraphics` in Python CLI mode and native `CGEvent` in `Agastya.app` execute clicks and scrolls in `< 2ms`.
-3. **Persistent HTTP Connection Pooling**: Reuses `httpx.AsyncClient` connections across steps with automatic exponential backoff on `429`/`503`.
-4. **Fast Screen Pipeline**: Direct JPEG capture (`1280px` max width) minimizes payload size and upload time.
 
 ## Quick Start
 
@@ -64,26 +74,19 @@ uv run agastya config --provider gemini --api-key "YOUR_API_KEY"
 
 # 3. Verify macOS permissions & setup
 uv run agastya doctor
-```
 
-### Run the Floating Hands-Free HUD (`Agastya.app`)
-
-```bash
-# Build Agastya.app (Swift 6 release)
+# 4. Build & launch the floating holographic AI orb
 make app
-
-# Terminal 1: Start the Python Brain
-make serve
-
-# Terminal 2: Launch the floating HUD
+make serve &
 open build/Agastya.app
 ```
 
-- Press **`Option + Space`** anywhere to toggle hands-free voice listening (auto-submits after you pause speaking).
-- Press **`Esc` twice** at any time to immediately halt execution.
-- Switch between **Dry-Run**, **Guide** (visual target ring without clicking), and **Drive** (live OS control) right in the floating HUD.
+- **Click the orb** (or press **`Option + Space`** anywhere) to speak hands-free — auto-submits when you pause.
+- **Drag the orb** anywhere on your screen; it floats transparently over all Spaces.
+- **Right-click the orb** to switch modes (`Drive` / `Guide` / `Dry-Run`) or models.
+- **Press `Esc` twice** anywhere to immediately halt execution.
 
-### Standalone CLI Mode
+## Standalone CLI Mode
 
 ```bash
 # Safe Dry-Run (default)
@@ -92,6 +95,10 @@ uv run agastya run "Open Google Chrome and search for AI news"
 # Live Drive Mode
 uv run agastya run --live "Open Chrome, go to linkedin.com, and scroll down"
 ```
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Yajur-Veda/agastya&type=Date)](https://star-history.com/#Yajur-Veda/agastya&Date)
 
 ## Contributing
 

@@ -4,9 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agastya (अगस्त्य): the open-source floating AI companion for macOS</title>
-<meta name="description" content="Agastya is a free, open-source (MIT) alternative to OpenAI Skydive and FreeFall for macOS. A transparent floating Yogi AI orb that listens hands-free, sees your screen, and drives your apps with any model.">
+<meta name="description" content="Agastya is a free, open-source (MIT) alternative to OpenAI Skydive and FreeFall for macOS. A transparent holographic AI orb that listens hands-free, sees your screen, and drives your apps with any model.">
+<link rel="canonical" href="https://yajur-veda.github.io/agastya/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agastya">
+<meta property="og:title" content="Agastya (अगस्त्य): the open-source floating AI companion for macOS">
+<meta property="og:description" content="Speak hands-free. A 60fps holographic orb that sees your Mac screen and drives your apps with zero-subprocess CoreGraphics. MIT, any model, local Ollama.">
+<meta property="og:url" content="https://yajur-veda.github.io/agastya/">
+<meta property="og:image" content="https://yajur-veda.github.io/agastya/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agastya: Open-source hands-free AI agent for macOS">
+<meta name="twitter:description" content="Alternative to OpenAI Skydive & FreeFall. 60fps holographic AI orb, zero-subprocess CoreGraphics, multi-action batching, MIT license.">
+<meta name="twitter:image" content="https://yajur-veda.github.io/agastya/og.jpg">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Agastya",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 14+ (Apple Silicon)",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "url": "https://yajur-veda.github.io/agastya/",
+  "sameAs": ["https://github.com/Yajur-Veda/agastya"]
+}
+</script>
 </head>
 <body>
 <header class="top">
@@ -87,7 +113,9 @@
   </section>
 
   <section class="wrap" id="quickstart">
-    <h2>Quick Start</h2>
+    <h2>One-line install</h2>
+<pre><code>curl -fsSL https://yajur-veda.github.io/agastya/install.sh | sh</code></pre>
+    <h2>Manual setup</h2>
 <pre><code>git clone https://github.com/Yajur-Veda/agastya.git
 cd agastya
 make setup
