@@ -55,6 +55,10 @@ class AgastyaSession:
                         mime_type=s.get("mime_type", "image/jpeg"),
                     )
                 )
+            elif msg_type == "screen_error" and self._pending_screen and not self._pending_screen.done():
+                err = str(msg.get("error", "Screen capture failed"))
+                print(f"[Agastya] screen_error: {err}", flush=True)
+                self._pending_screen.set_exception(RuntimeError(err))
             elif msg_type == "action_result" and self._pending_exec and not self._pending_exec.done():
                 self._pending_exec.set_result(str(msg.get("outcome", "ok")))
             elif msg_type == "confirm_response" and self._pending_confirm and not self._pending_confirm.done():
@@ -113,6 +117,7 @@ class AgastyaSession:
             return await asyncio.wait_for(self._pending_confirm, timeout=60.0)
 
         async def on_step(step: int, action: AgentAction, outcome: str) -> None:
+            print(f"[Agastya] Step {step}: {action.type.value} -> {outcome}", flush=True)
             await self.send_json(
                 {
                     "type": "step",
@@ -123,6 +128,7 @@ class AgastyaSession:
             )
 
         try:
+            print(f"[Agastya] Task start ({mode.value}): {goal}", flush=True)
             await self.send_json({"type": "status", "status": "running", "message": f"Starting: {goal}"})
             await self.agent.run(
                 goal=goal,
@@ -136,6 +142,7 @@ class AgastyaSession:
         except asyncio.CancelledError:
             await self.send_json({"type": "status", "status": "idle", "message": "Cancelled."})
         except Exception as exc:
+            print(f"[Agastya] ERROR: {exc}", flush=True)
             await self.send_json({"type": "status", "status": "error", "message": str(exc)})
 
 

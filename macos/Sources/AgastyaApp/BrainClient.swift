@@ -134,6 +134,12 @@ final class BrainClient: ObservableObject {
                         "mime_type": "image/jpeg"
                     ]
                 ])
+            } else {
+                statusText = "Screen capture failed (check permission)"
+                sendJSON([
+                    "type": "screen_error",
+                    "error": "Screen capture failed. Grant Screen Recording permission to Agastya."
+                ])
             }
 
         case "execute_action":

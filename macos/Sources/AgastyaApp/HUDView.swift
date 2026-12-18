@@ -9,7 +9,7 @@ struct HUDView: View {
     private let providers = ["gemini", "openai", "anthropic", "ollama", "openrouter", "deepseek"]
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let speed: Double = voice.isListening ? 2.4 : (brain.isRunning ? 3.2 : 1.0)
 
