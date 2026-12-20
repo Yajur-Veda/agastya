@@ -61,24 +61,35 @@ flowchart LR
 ## Quick Start
 
 ```bash
-git clone https://github.com/Yajur-Veda/agastya.git
+git clone https://github.com/shubhransh-gupta/agastya.git
 cd agastya
 
-# 1. Install Python dependencies
+# 1. Try offline demo immediately (zero API key, zero permissions)
 make setup
+make demo
 
-# 2. Configure your model (Gemini, OpenAI, Anthropic, or local Ollama)
+# 2. Build Python brain + self-starting Agastya.app in one command
+make app
+open build/Agastya.app
+
+# 3. Configure your model (Gemini, OpenAI, Anthropic, or 100% local Ollama)
 uv run agastya config --provider gemini --api-key "YOUR_API_KEY"
 # Or 100% offline with Ollama:
 # uv run agastya config --provider ollama --model qwen2.5vl:7b
 
-# 3. Verify macOS permissions & setup
-uv run agastya doctor
+# 4. Check permissions, readiness.json, and live model ping
+uv run agastya doctor --ping
+cat ~/Library/Application\ Support/Agastya/readiness.json
 
-# 4. Build & launch the floating holographic AI orb
-make app
-make serve &
+# 5. Launch the floating holographic AI orb (auto-starts the local brain)
 open build/Agastya.app
+```
+
+### Package & Benchmark
+
+```bash
+make dmg          # builds dist/Agastya-macOS.dmg + dist/SHA256SUMS
+make bench-speed  # runs offline latency benchmark -> BENCHMARKS.md
 ```
 
 - **Click the orb** (or press **`Option + Space`** anywhere) to speak hands-free — auto-submits when you pause.
